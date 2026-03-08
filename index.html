@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>JUEGO - RESURGIR RP (SNAKE EDITION)</title>
+    <style>
+        :root { --neon: #00ff41; --danger: #ff0000; --bg: #050505; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; background: var(--bg); color: var(--neon); font-family: 'Courier New', monospace; overflow: hidden; display: flex; }
+
+        /* PANEL IZQUIERDO: ZONA DEL RATÓN */
+        #left-panel { width: 300px; border-right: 1px solid var(--neon); display: flex; flex-direction: column; align-items: center; padding: 20px; background: rgba(0,255,65,0.02); }
+        #mouse-zone-container { width: 200px; height: 400px; border: 1px dashed var(--neon); position: relative; margin-top: 20px; overflow: hidden; }
+        #mouse-target { width: 40px; height: 40px; border: 2px solid var(--danger); position: absolute; box-shadow: 0 0 10px var(--danger); transition: 0.3s linear; display: flex; align-items: center; justify-content: center; font-size: 10px; text-align: center; }
+
+        /* ÁREA CENTRAL: SNAKE */
+        #main-monitor { flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        canvas { border: 2px solid var(--neon); background: #000; box-shadow: 0 0 20px rgba(0, 255, 65, 0.2); }
+
+        /* PANEL DERECHO: VIGILANCIA */
+        #right-panel { width: 250px; border-left: 1px solid var(--neon); padding: 10px; display: grid; grid-template-columns: 1fr; gap: 10px; }
+        .cam { height: 100px; border: 1px solid var(--neon); font-size: 10px; padding: 5px; background: rgba(0, 255, 65, 0.05); }
+
+        /* MUERTE */
+        #death { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(150, 0, 0, 0.95); z-index: 1000; flex-direction: column; align-items: center; justify-content: center; color: white; }
+        button { padding: 15px 30px; cursor: pointer; font-family: 'Courier New'; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div id="left-panel">
+        <h3>RESURGIR RP</h3>
+        <p style="font-size: 10px; text-align: center;">MANTÉN EL PUNTERO DENTRO DEL RECUADRO ROJO</p>
+        <div id="mouse-zone-container">
+            <div id="mouse-target">STAY</div>
+        </div>
+        <div id="timer" style="font-size: 2.5rem; margin-top: 20px;">00:00</div>
+    </div>
+
+    <div id="main-monitor">
+        <h2 style="margin-bottom: 10px;">SNAKE PROTOCOL: ACTIVE</h2>
+        <canvas id="snakeGame" width="400" height="400"></canvas>
+        <p>CONTROL: FLECHAS | NO APARTES LA MIRADA</p>
+    </div>
+
+    <div id="right-panel">
+        <div class="cam">CAM_01: PERÍMETRO</div>
+        <div class="cam">CAM_02: STATUS: OK</div>
+        <div class="cam" id="speed-indicator">VELOCIDAD: 1x</div>
+        <div class="cam">SISTEMA ANTI-DISTRACCIÓN: ON</div>
+    </div>
+
+    <div id="death">
+        <h1 style="font-size: 4rem;">SISTEMA COMPROMETIDO</h1>
+        <p id="reason" style="font-size: 1.5rem; margin-bottom: 20px;"></p>
+        <button onclick="location.reload()">REINICIAR PROTOCOLO</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("snakeGame");
+        const ctx = canvas.getContext("2d");
+        const mouseTarget = document.getElementById("mouse-target");
+        const container = document.getElementById("mouse-zone-container");
+
+        let score = 0;
+        let isAlive = true;
+        let speed = 100;
+        let mouseInTarget = false;
+
+        // --- LÓGICA DEL SNAKE ---
+        let box = 20;
+        let snake = [{x: 10 * box, y: 10 * box}];
+        let food = { x: Math.floor(Math.random() * 19 + 1) * box, y: Math.floor(Math.random() * 19 + 1) * box };
+        let d;
+
+        document.addEventListener("keydown", direction);
+        function direction(event) {
+            if(event.keyCode == 37 && d != "RIGHT") d = "LEFT";
+            else if(event.keyCode == 38 && d != "DOWN") d = "UP";
+            else if(event.keyCode == 39 && d != "LEFT") d = "RIGHT";
+            else if(event.keyCode == 40 && d != "UP") d = "DOWN";
+        }
+
+        function drawSnake() {
+            if(!isAlive) return;
+            ctx.fillStyle = "black";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            for(let i = 0; i < snake.length; i++) {
+                ctx.fillStyle = (i == 0) ? "#00ff41" : "#008f11";
+                ctx.fillRect(snake[i].x, snake[i].y, box, box);
+                ctx.strokeStyle = "black";
+                ctx.strokeRect(snake[i].x, snake[i].y, box, box);
+            }
+
+            ctx.fillStyle = "red";
+            ctx.fillRect(food.x, food.y, box, box);
+
+            let snakeX = snake[0].x;
+            let snakeY = snake[0].y;
+
+            if( d == "LEFT") snakeX -= box;
+            if( d == "UP") snakeY -= box;
+            if( d == "RIGHT") snakeX += box;
+            if( d == "DOWN") snakeY += box;
+
+            if(snakeX == food.x && snakeY == food.y) {
+                score++;
+                document.getElementById('speed-indicator').innerText = "VELOCIDAD: " + (1 + (score*0.1)).toFixed(1) + "x";
+                food = { x: Math.floor(Math.random() * 19 + 1) * box, y: Math.floor(Math.random() * 19 + 1) * box };
+                // Aumentar velocidad
+                clearInterval(game);
+                speed = Math.max(30, 100 - (score * 5));
+                game = setInterval(drawSnake, speed);
+            } else {
+                snake.pop();
+            }
+
+            let newHead = { x: snakeX, y: snakeY };
+
+            if(snakeX < 0 || snakeX >= canvas.width || snakeY < 0 || snakeY >= canvas.height || collision(newHead, snake)) {
+                die("SERPIENTE ELIMINADA");
+            }
+
+            snake.unshift(newHead);
+        }
+
+        function collision(head, array) {
+            for(let i = 0; i < array.length; i++) {
+                if(head.x == array[i].x && head.y == array[i].y) return true;
+            }
+            return false;
+        }
+
+        // --- LÓGICA DE LA ZONA DEL RATÓN ---
+        function moveTarget() {
+            if(!isAlive) return;
+            const maxX = container.clientWidth - mouseTarget.clientWidth;
+            const maxY = container.clientHeight - mouseTarget.clientHeight;
+            mouseTarget.style.left = Math.floor(Math.random() * maxX) + "px";
+            mouseTarget.style.top = Math.floor(Math.random() * maxY) + "px";
+        }
+        setInterval(moveTarget, 2000);
+
+        mouseTarget.addEventListener("mouseenter", () => { mouseInTarget = true; mouseTarget.style.borderColor = "#00ff41"; });
+        mouseTarget.addEventListener("mouseleave", () => { mouseInTarget = false; mouseTarget.style.borderColor = "red"; });
+
+        // Verificación constante del ratón
+        setInterval(() => {
+            if(isAlive && !mouseInTarget) {
+                die("RATÓN FUERA DE LA ZONA DE CONTROL");
+            }
+        }, 100);
+
+        function die(reason) {
+            isAlive = false;
+            document.getElementById("reason").innerText = "CAUSA: " + reason;
+            document.getElementById("death").style.display = "flex";
+            clearInterval(game);
+        }
+
+        // Cronómetro
+        let totalSecs = 0;
+        setInterval(() => {
+            if(isAlive) {
+                totalSecs++;
+                const m = Math.floor(totalSecs / 60).toString().padStart(2, '0');
+                const s = (totalSecs % 60).toString().padStart(2, '0');
+                document.getElementById('timer').innerText = `${m}:${s}`;
+            }
+        }, 1000);
+
+        let game = setInterval(drawSnake, speed);
+    </script>
+</body>
+</html>
